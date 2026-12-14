@@ -77,6 +77,7 @@ body{font-size:16px}.layout{display:grid;gap:14px}.layout .card{margin:0}.top{ga
 <details class="rules"><summary>查看策略和指标说明</summary><ul>
 <li>红利／纳指／黄金基础额度50%／30%／20%；用近60日规则收益的年化波动，按10%目标缩放，缩放系数最低30%、最高100%。</li>
 <li>红利收盘高于MA200的10%时减半，回到MA200且参考溢价≤1%才恢复；纳指、黄金站上MA200持有，跌回均线退出。纳指新增要求参考溢价≤3%，达到10%退出；黄金新增要求≤1%。</li>
+<li>红利灾难止损：红利ETF收盘较本轮持仓期最高价回撤达到20%时，红利仓清空；之后收盘站回MA200，或14日RSI低于30时恢复网格。震荡与牛市不会触发这条，它只应对股灾级别的急跌。</li>
 <li>闲置额度在511010国债ETF站上MA200时配置，最多60%；剩余现金。逆回购不是本版国债替代品。</li>
 <li>使用15:30后确认的收盘信号，下一交易日执行。状态变化或新一周时维护全组合；没有新提示就不动。执行后再点确认，本页不会下单。</li>
 <li>买卖百分比均占总资金；首次将已有组合对齐应持比例。后续差额按上次确认及收盘价格估算，不是券商实时持仓。金额只用于换算，不影响信号。</li>
@@ -106,10 +107,12 @@ body{font-size:16px}.layout{display:grid;gap:14px}.layout .card{margin:0}.top{ga
       const dates=[...maps[0].keys()].filter(d=>maps.every(m=>m.has(d))).sort();if(dates.length<260)throw Error('共同历史不足260个交易日');
       const rows=dates.map(d=>maps.map(m=>m.get(d))),n=rows.length,states=Array.from({length:n},()=>[1,1,1,0]),returns=Array(n).fill(0),averages=Array.from({length:n},()=>[0,0,0,0]);
       const rolling=[0,0,0,0];
+      const rsi0=(()=>{const cl=rows.map(r=>r[0]),out=Array(cl.length).fill(NaN);let g=0,l=0;for(let i=1;i<=14;i++){const ch=cl[i]-cl[i-1];g+=Math.max(ch,0);l+=Math.max(-ch,0);}let ag=g/14,al=l/14;out[14]=al===0?100:100-100/(1+ag/al);for(let i=15;i<cl.length;i++){const ch=cl[i]-cl[i-1];ag=(ag*13+Math.max(ch,0))/14;al=(al*13+Math.max(-ch,0))/14;out[i]=al===0?100:100-100/(1+ag/al);}return out;})();
+      let divStopped=false,divPeak=null;
       for(let t=0;t<n;t++){
         for(let a=0;a<4;a++){rolling[a]+=rows[t][a];if(t>=200)rolling[a]-=rows[t-200][a];averages[t][a]=rolling[a]/200;}
         if(t>0){states[t]=[...states[t-1]];returns[t]=sum([.5,.3,.2].map((alloc,a)=>alloc*states[t-1][a]*(rows[t][a]/rows[t-1][a]-1)));}
-        if(t>=199){const ma=averages[t],p=rows[t];if(p[0]/ma[0]-1>=.1)states[t][0]=.5;else if(p[0]/ma[0]-1<=0)states[t][0]=1;states[t][1]=+(p[1]>ma[1]);states[t][2]=+(p[2]>ma[2]);states[t][3]=+(p[3]>ma[3]);}
+        if(t>=199){const ma=averages[t],p=rows[t];if(p[0]/ma[0]-1>=.1)states[t][0]=.5;else if(p[0]/ma[0]-1<=0)states[t][0]=1;if(divStopped){if(p[0]>ma[0]||rsi0[t]<30){divStopped=false;divPeak=p[0];states[t][0]=p[0]/ma[0]-1>=.1?.5:1;}}else{divPeak=divPeak===null?p[0]:Math.max(divPeak,p[0]);if(p[0]<divPeak*.8){divStopped=true;divPeak=null;states[t][0]=0;}}states[t][1]=+(p[1]>ma[1]);states[t][2]=+(p[2]>ma[2]);states[t][3]=+(p[3]>ma[3]);}
       }
       const recent=returns.slice(-60),mean=sum(recent)/60,sigma=Math.sqrt(sum(recent.map(r=>(r-mean)**2))/60*244),scale=Math.min(1,Math.max(.3,.1/Math.max(sigma,1e-12)));
       const last=states.at(-1),weights=[.5*last[0]*scale,.3*last[1]*scale,.2*last[2]*scale,0];
@@ -328,6 +331,7 @@ body{font-size:16px}.layout{display:grid;gap:14px}.layout .card{margin:0}.top{ga
    if(t&&['buy','sell'].includes(action)&&cap!==null)add(card,'div','本次约'+(t.delta>0?'买入 ':'卖出 ')+money(t.amount)+' 元','note');
    if(t?.relativeSale>0)add(card,'div','约卖出这只ETF现有持仓的 '+pct(t.relativeSale)+'（估算）','note');
    if(a===0&&state.cycle?.states[0]===.5)add(card,'div','这次的红利目标减半，满足下方买回条件再补回。','note');
+   if(a===0&&state.cycle?.states[0]===0)add(card,'div','红利已触发灾难止损（较持仓期最高价回撤20%），红利仓暂时清空；收盘站回200日均线或14日RSI低于30后自动恢复网格。','note');
    const q=raw?.quotes?.[code],ma=model?.ma[a],row=add(card,'div',null,'px');add(row,'b',F.priceText(q,model?.closes[a]));add(row,'span',finite(ma)?'200日均价约 '+price(ma)+'元':'均价待更新');
    const chips=add(card,'div',null,'chips'),pv=premiums[a];add(chips,'span',finite(pv)?'参考溢价 '+(pv>=0?'+':'')+(pv*100).toFixed(2)+'%':'溢价暂未获取');
    add(card,'div',F.conditionText(a,ma),'note conditions');
