@@ -43,6 +43,7 @@
             padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
   .card .px b{font-size:18px;font-weight:700}
   .card .px b small{font-size:12px;font-weight:500;margin-left:6px}
+  .card .px b.chg{font-size:14px}
   .card .px span{font-size:12px;color:var(--sub)}
   .up{color:#f87171}.down{color:#4ade80}
   .thin{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px;
@@ -305,7 +306,13 @@ body{font-size:16px}.layout{display:grid;gap:14px}.layout .card{margin:0}.top{ga
   if(finite(close)&&close>0)return '最近收盘 '+close.toFixed(3)+'元';
   return '等待报价';
  }
- return Object.freeze({schedule,premium,prepare,overview,trackingText,conditionText,signalError,priceText});
+ function dayChange(quote,history){
+  if(finite(quote?.price)&&quote.price>0&&finite(quote?.prev)&&quote.prev>0)return quote.price/quote.prev-1;
+  if(Array.isArray(history)&&history.length>=2){const p=history.at(-2)?.close,v=history.at(-1)?.close;
+   if(finite(p)&&p>0&&finite(v)&&v>0)return v/p-1;}
+  return null;
+ }
+ return Object.freeze({schedule,premium,prepare,overview,trackingText,conditionText,signalError,priceText,dayChange});
 });
 
 </script>
@@ -332,7 +339,10 @@ body{font-size:16px}.layout{display:grid;gap:14px}.layout .card{margin:0}.top{ga
    if(t?.relativeSale>0)add(card,'div','约卖出这只ETF现有持仓的 '+pct(t.relativeSale)+'（估算）','note');
    if(a===0&&state.cycle?.states[0]===.5)add(card,'div','这次的红利目标减半，满足下方买回条件再补回。','note');
    if(a===0&&state.cycle?.states[0]===0)add(card,'div','红利已触发灾难止损（较持仓期最高价回撤20%），红利仓暂时清空；收盘站回200日均线或14日RSI低于30后自动恢复网格。','note');
-   const q=raw?.quotes?.[code],ma=model?.ma[a],row=add(card,'div',null,'px');add(row,'b',F.priceText(q,model?.closes[a]));add(row,'span',finite(ma)?'200日均价约 '+price(ma)+'元':'均价待更新');
+   const q=raw?.quotes?.[code],ma=model?.ma[a],row=add(card,'div',null,'px');add(row,'b',F.priceText(q,model?.closes[a]));
+   const mv=F.dayChange(q,prepared?.histories?.[code]);
+   if(finite(mv))add(row,'b',(mv>=0?'+':'')+(mv*100).toFixed(2)+'%','chg '+(mv>=0?'up':'down'));
+   add(row,'span',finite(ma)?'200日均价约 '+price(ma)+'元':'均价待更新');
    const chips=add(card,'div',null,'chips'),pv=premiums[a];add(chips,'span',finite(pv)?'参考溢价 '+(pv>=0?'+':'')+(pv*100).toFixed(2)+'%':'溢价暂未获取');
    add(card,'div',F.conditionText(a,ma),'note conditions');
    if(t?.action==='wait')add(card,'div','参考溢价缺失或超过买入门槛，新增额度先留现金。','note');
@@ -378,7 +388,7 @@ body{font-size:16px}.layout{display:grid;gap:14px}.layout .card{margin:0}.top{ga
  async function kline(code,end){const variable='etf_k_'+Date.now()+'_'+(++serial),url='https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh'+code+',day,,'+end+',640,qfq&_var='+variable+'&_='+Date.now();try{return await script(url,()=>{const body=window[variable];if(body?.code!==0)throw Error(code+'历史接口返回异常');const node=body.data?.['sh'+code],rows=node?.qfqday||node?.day;if(!rows?.length)throw Error(code+'历史行情为空');return rows.map(r=>({date:r[0],close:Number(r[2])})).filter(r=>r.date>='2019-01-18');});}finally{try{delete window[variable];}catch(_){}}}
  function merge(groups){const m=new Map();for(const rows of groups)for(const r of rows){if(m.has(r.date)&&m.get(r.date)!==r.close)throw Error('分段复权价格不一致');m.set(r.date,r.close);}return [...m].sort(([a],[b])=>a.localeCompare(b)).map(([date,close])=>({date,close}));}
  async function history(code,cache){const latest=await kline(code,'');if(cache?.[0]?.date==='2019-01-18'){try{return merge([cache,latest]);}catch(_){}}const year=new Date(Date.now()+8*3600000).getUTCFullYear(),ends=[];for(let y=2020;y<year;y+=2)ends.push(y+'-12-31');const older=await Promise.all(ends.map(d=>kline(code,d)));return merge([...older,latest]);}
- async function quotes(){for(const code of CODES)window['v_sh'+code]=undefined;return script('https://qt.gtimg.cn/q='+CODES.map(c=>'sh'+c).join(',')+'&_='+Date.now(),()=>{const out={};for(const code of CODES){const fields=window['v_sh'+code]?.split('~')||[],stamp=fields[30]||'',at=/^\d{14}$/.test(stamp)?stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8)+'T'+stamp.slice(8,10)+':'+stamp.slice(10,12)+':'+stamp.slice(12,14)+'+08:00':null;out[code]={price:Number(fields[3])||null,nav:Number(fields[81])||null,quoteAt:at};}return out;});}
+ async function quotes(){for(const code of CODES)window['v_sh'+code]=undefined;return script('https://qt.gtimg.cn/q='+CODES.map(c=>'sh'+c).join(',')+'&_='+Date.now(),()=>{const out={};for(const code of CODES){const fields=window['v_sh'+code]?.split('~')||[],stamp=fields[30]||'',at=/^\d{14}$/.test(stamp)?stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8)+'T'+stamp.slice(8,10)+':'+stamp.slice(10,12)+':'+stamp.slice(12,14)+'+08:00':null;out[code]={price:Number(fields[3])||null,prev:Number(fields[4])||null,nav:Number(fields[81])||null,quoteAt:at};}return out;});}
  async function refresh(){if(busy)return;busy=true;error='';$('btnRefresh').disabled=true;let cached=null;try{cached=JSON.parse(localStorage.getItem(CACHE));}catch(_){}render();
   try{const [series,q]=await Promise.all([Promise.all(CODES.map(c=>history(c,cached?.histories?.[c]))),quotes()]);const next={histories:Object.fromEntries(CODES.map((c,a)=>[c,series[a]])),quotes:q};F.prepare(next,new Date().toISOString());raw=next;try{localStorage.setItem(CACHE,JSON.stringify(next));}catch(_){} }
   catch(e){error=e.message;}finally{busy=false;$('btnRefresh').disabled=false;lastFetch=Date.now();render();loadTrack();}
