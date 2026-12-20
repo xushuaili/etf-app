@@ -1314,5 +1314,66 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
 })(globalThis);
 
 </script>
+<script data-module="live-quote">
+/* 展示层外挂：实时价格与当日涨跌幅，60秒刷新。不参与任何策略计算。 */
+(function (root) {
+  'use strict';
+  const CODES = ['512890', '513100', '518880', '511010', '513300', '518800'];
+  const latest = {};
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function pull() {
+    const s = document.createElement('script');
+    s.charset = 'GBK';
+    s.src = 'https://qt.gtimg.cn/q=' + CODES.map(c => 'sh' + c).join(',') + '&_=' + Date.now();
+    s.onload = () => {
+      CODES.forEach(c => {
+        const raw = root['v_sh' + c];
+        if (typeof raw !== 'string') return;
+        const f = raw.split('~');
+        const price = parseFloat(f[3]), prev = parseFloat(f[4]);
+        if (finite(price) && price > 0) {
+          latest[c] = { price, chg: finite(prev) && prev > 0 ? price / prev - 1 : null };
+        }
+      });
+      paint();
+    };
+    document.head.appendChild(s);
+    setTimeout(() => s.remove(), 8000);
+  }
+  function paint() {
+    document.querySelectorAll('.asset-card[data-key]').forEach(card => {
+      const codeEl = card.querySelector('.asset-code');
+      if (!codeEl) return;
+      const code = (codeEl.textContent || '').trim();
+      const q = latest[code];
+      const lines = card.querySelector('.market-lines');
+      if (!lines) return;
+      let row = lines.querySelector('.live-row');
+      if (!q) { if (row) row.remove(); return; }
+      if (!row) {
+        row = document.createElement('div');
+        row.className = 'market-row live-row';
+        const label = document.createElement('span'); label.className = 'row-label'; label.textContent = '实时价格';
+        const value = document.createElement('span'); value.className = 'row-value';
+        row.appendChild(label); row.appendChild(value);
+        lines.insertBefore(row, lines.firstChild);
+      }
+      const value = row.querySelector('.row-value');
+      const pct = q.chg === null ? '' : '（' + (q.chg >= 0 ? '+' : '') + (q.chg * 100).toFixed(2) + '%）';
+      value.textContent = q.price.toFixed(3) + ' 元' + pct;
+      value.className = 'row-value ' + (q.chg > 0 ? 'is-rise' : q.chg < 0 ? 'is-fall' : '');
+    });
+  }
+  function boot() {
+    pull();
+    setInterval(pull, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+    const target = document.getElementById('allocationCards');
+    if (target && root.MutationObserver) new MutationObserver(paint).observe(target, { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
+})(globalThis);
+</script>
 </body>
 </html>
