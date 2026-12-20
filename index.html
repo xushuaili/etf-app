@@ -43,7 +43,7 @@
     </section>
     <div class="bottom-status"><div id="dataStatus" class="status-badge is-loading"><span class="status-dot" aria-hidden="true"></span><span id="dataStatusText">正在读取数据</span></div><div class="data-line"><span>收盘数据 <strong id="dataDate">—</strong></span><span id="dataSource">等待行情确认</span><span id="lastUpdated"></span></div></div>
     <button id="refreshButton" class="button refresh-control" type="button"><span>立即刷新</span></button>
-    <details id="accountDetails" class="panel disclosure"><summary><span><b>实际持仓与买卖差额（选填）</b><small>已有持仓时，录入券商份额与可用现金</small></span><span class="chevron" aria-hidden="true"></span></summary><div class="disclosure-body">
+    <details id="accountDetails" class="panel disclosure" style="display:none"><summary><span><b>实际持仓与买卖差额（选填）</b><small>已有持仓时，录入券商份额与可用现金</small></span><span class="chevron" aria-hidden="true"></span></summary><div class="disclosure-body">
         <fieldset class="mode-picker"><legend class="sr-only">如何生成操作清单</legend><label class="mode-option"><input id="accountModeEstimate" name="accountMode" type="radio" value="estimate" checked><span><b>新建仓估算</b><small>只输入总资金，看目标配置</small></span></label><label class="mode-option"><input id="accountModeHoldings" name="accountMode" type="radio" value="holdings"><span><b>按实际持仓计算</b><small>录入份额与现金，看买卖差额</small></span></label></fieldset>
         <div id="holdingsSection" class="holdings-section" hidden>
           <p class="muted">填入券商账户当前实际持仓。可卖份额留空时按持有份额计算；若当日买入、冻结或不可卖，请填写真实可卖数量。</p>
@@ -1189,7 +1189,7 @@
     }else if(state.mode==='estimate'&&!capitalError&&!feesError&&descriptor.kind!=='blocked'){
       hero.state='rebalance';hero.label='首次配置参考';hero.title='按下方比例配置持仓';
       hero.summary=baseWeights?'红利低波应持 '+pct(baseWeights[0])+' · 纳指应持 '+pct(baseWeights[1])+' · 黄金应持 '+pct(baseWeights[2])+'。已有持仓按差额调整，空仓再建仓。':'';
-      hero.summary+=' 金额选填；持续运行按周维护，记录实际持仓后可跟踪每天应做的操作。';
+      hero.summary+=' 金额选填；持续运行按周维护，每周一打开页面对照金额补差即可。';
     }else if(!account||actionPending||feesError){
       hero.state='wait';hero.label='输入待核对';hero.title=state.mode==='holdings'?'填写实际持仓和现金':'输入总资金查看计划';
       hero.summary=accountError||capitalError||feesError||'输入只用于金额与份额换算，不改变策略比例。';
@@ -1206,7 +1206,7 @@
       const isToday=descriptor.executionDate===clock.date;
       hero.state=descriptor.kind==='switch'?'switch':'rebalance';hero.label=descriptor.label;
       hero.title=state.mode==='estimate'?'先看目标，再按整手建仓':descriptor.kind==='switch'?'只处理同类ETF替换':isToday?'今天按计划调整':'准备下一交易日的配置';
-      hero.summary=state.mode==='estimate'?'以下按空仓、全部资金可用估算。已有持仓请切换到“按实际持仓计算”，避免重复买入。':
+      hero.summary=state.mode==='estimate'?'以下按空仓、全部资金可用估算。请与券商现有持仓对照，只补差额，避免重复买入。':
         descriptor.kind==='switch'?'仅转换变化的纳指或黄金工具，保留当前这类资产的金额，不顺带调整其他模块。':
           descriptor.kind==='realign'?'这是你确认后的补执行计划，按最新收盘重新对齐；执行偏离原定日程，不能视为原回测中的准时成交。':
             '按目标比例核算差额，先卖出，再使用实际可用资金买入；没有成交的部分仍保留为实际持仓。';
