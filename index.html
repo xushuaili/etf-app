@@ -103,10 +103,7 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
 <body>
   <main class="app-shell">
     <header class="page-header">
-      <div>
-        <div class="eyebrow">ETF · 本轮配置</div>
-        <h1>资金配置</h1>
-      </div>
+      <div><h1>资金配置</h1></div>
       <button id="refreshButton" class="refresh-button" type="button">
         <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.55-1.3L20 8M4 16l2.35 2.3A7 7 0 0 0 17.9 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span id="refreshLabel">刷新数据</span>
@@ -123,6 +120,15 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
       <p id="capitalError" class="field-error" role="alert"></p>
     </section>
 
+    <section class="allocation-section" aria-labelledby="allocationHeading">
+      <div class="section-heading">
+        <h2 id="allocationHeading">各模块目标</h2>
+        <span>比例均占组合总资产</span>
+      </div>
+      <div id="allocationCards" class="allocation-grid"></div>
+      <p class="allocation-note"><strong>目标金额是调仓后应持有的总市值，不是这次买入金额。</strong>先卖超额、再补不足，买卖差额请对照券商持仓核算。</p>
+    </section>
+
     <section id="planPanel" class="plan-panel" aria-labelledby="planHeading" data-tone="waiting">
       <div class="plan-top">
         <span id="planBadge" class="plan-badge">正在读取</span>
@@ -135,32 +141,24 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
         <span>本轮依据 <b id="weeklyDate">—</b></span>
         <span id="executionDateGroup">本轮生效 <b id="executionDate">—</b></span>
       </div>
-      <p id="executionNote" class="execution-note">正在核验数据，请等待本次结果后再操作。</p>
       <p id="dataStatus" class="data-status" role="status" aria-live="polite">正在读取行情</p>
     </section>
 
-    <section class="allocation-section" aria-labelledby="allocationHeading">
-      <div class="section-heading">
-        <h2 id="allocationHeading">各模块目标</h2>
-        <span>比例均占组合总资产</span>
-      </div>
-      <div id="allocationCards" class="allocation-grid"></div>
-      <p class="allocation-note"><strong>目标金额是调仓后应持有的总市值，不是这次买入金额。</strong>再平衡时先卖超额，再补不足，预留费用，无需全部卖掉重买。本页不知道你的实际持仓，买卖差额请对照券商持仓核算。</p>
-    </section>
-
     <section class="rules-section" aria-labelledby="rulesHeading">
-      <h2 id="rulesHeading">计算规则</h2>
+      <details>
+      <summary id="rulesHeading" style="cursor:pointer;font-weight:650;color:#dce5f4;padding:8px 0">计算规则（点开查看，平时收起）</summary>
       <ol class="rules-list">
         <li><strong>按当前资产计算。</strong>目标持有市值＝当前组合总资产×目标比例；计划调整额＝目标持有市值－当前该类ETF市值。正数为待补金额，负数为待减金额。只使用本策略的资金，不把账户内其他用途的资金算入。</li>
         <li><strong>再平衡采用多退少补。</strong>不追加资金时，先卖出超出目标的部分，再用可用现金补足不足的部分；预留手续费，买入份数按交易单位向下取整。实际可买金额以券商余额为限，不为凑齐比例而借钱或全部卖掉重买。</li>
         <li><strong>比例按周确定。</strong>用最近60个交易日的总回报估计波动与联动，做50%对角收缩，再计算最小方差配置。红利、纳指、黄金各占10%～70%，基础目标合计100%。周度信号形成后，在下一交易日调整；周内不因每天的价格变化反复维护比例。</li>
         <li><strong>同类切换单独核对。</strong>周内若策略选择的代码变化，仅该类需卖出旧代码并换入新代码。提前核实新代码的交易状态与买入条件；新代码买入受限或未成交时，该类卖出所得暂留现金，不追价，也不加给其他模块。普通同代码的溢价禁买不要求清仓。</li>
         <li><strong>溢价过高不新增。</strong>红利参考溢价不超过1%、纳指不超过3%、黄金不超过1%。参考净值距确认收盘日：红利、黄金不超过4个自然日，纳指不超过7个自然日。参考溢价不是实时IOPV；收盘通过不代表次日任意价格都能买。下单前核对最新价格、停牌状态和净值，用不高于卡片参考上限的限价委托，未成交不追价。</li>
-        <li><strong>单只基金不满足买入条件时留现金。</strong>该基金参考净值缺失、过期、早于最近分红或份额折算，或溢价过高时，只暂停其新增，原计划的减仓或同类切换仍按规则处理。买入被拦截的资金不自动转投其他模块，也不因禁买就清空仍应持有的仓位；现金卡片只估算从零建仓时暂缓投入的部分。已有账户的实际现金、持仓及费用以券商为准。</li>
+        <li><strong>单只基金不满足买入条件时留现金。</strong>该基金参考净值缺失、过期、早于最近分红或份额折算，或溢价过高时，只暂停其新增，原计划的减仓或同类切换仍按规则处理。买入被拦截的资金不自动转投其他模块，也不因禁买就清空仍应持有的仓位。已有账户的实际现金、持仓及费用以券商为准。</li>
         <li><strong>全局数据异常时暂停按本页调仓。</strong>行情或交易日历未核验通过时，旧目标仅供参考，不据此买入、卖出或换仓。遇到尚未登记的分红、份额折算或未知年度日历，需更新HTML并完成核验后再使用调仓指引。</li>
         <li><strong>无需保存账户。</strong>本页不保存金额、持仓或操作记录，不连接券商，也不知道你是否已完成本轮调仓，不能自动计算实际买卖差额或提交订单。</li>
       </ol>
       <p id="trendReference" class="trend-reference">MA200仅作趋势参考，不限制新增，也不触发卖出。</p>
+      </details>
       <p class="risk-note">波动较小不代表不会下跌；本轮配置不保证收益，也不保证未来最大回撤。</p>
     </section>
     <footer class="page-footer">资金配置参考 · 由你手动执行</footer>
@@ -1041,7 +1039,7 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
   }
   function targetBlock(weight,capital,cash,referenceOnly){
     const amount=finite(weight)&&finite(capital)?capital*weight:null;
-    const left=add(make('div','target-weight-block'),make('span','target-caption',cash?(referenceOnly?'参考暂留比例':'暂留比例'):(referenceOnly?'旧目标参考':'本轮目标')),make('strong','weight-value',percent(weight)));
+    const left=add(make('div','target-weight-block'),make('span','target-caption',cash?(referenceOnly?'参考暂留比例':'暂留比例'):(referenceOnly?'旧目标参考':'应持有比例')),make('strong','weight-value',percent(weight)));
     const right=add(make('div','target-money-block'),make('span','target-caption',cash?(referenceOnly?'参考暂留金额':'暂留金额'):(referenceOnly?'参考持有市值':'目标持有市值')),make('strong','target-money'+(amount===null?' is-empty':''),money(amount)));
     return add(make('div','target-block'),left,right);
   }
@@ -1060,9 +1058,6 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
     if(premium.usable&&finite(premium.value)){
       const high=finite(premium.limit)&&premium.value>premium.limit;
       add(lines,row('参考溢价 · 净值 '+shortDate(premium.navDate),signedPercent(premium.value),high?'is-premium-high':''));
-      if(finite(premium.maxBuyPrice)&&premium.maxBuyPrice>0){
-        add(lines,row('新增参考限价上限',premium.maxBuyPrice.toFixed(3)+' 元','limit-value'));
-      }
     }else{
       add(lines,row('参考溢价','等待有效净值','muted-value'));
     }
@@ -1070,26 +1065,10 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
     let reason=reasonText(asset);
     if(loading)reason='正在核对最新收盘与参考净值，请稍候。';
     else if(referenceOnly)reason='行情或交易日尚未核验，暂停按本页调仓；旧目标仅供参考。'+(reason?' '+reason:'');
-    else if(!reason)reason=allowed?'下单时用限价委托，不超过上方参考限价；已有持仓只调整与目标的差额。':'本模块暂缓新增，未投入的资金先留现金。';
+    else if(!reason)reason=allowed?'下单建议用限价委托；已有持仓只调整与目标的差额。':'本模块暂缓新增，未投入的资金先留现金。';
     if(!loading&&!referenceOnly&&!allowed)reason+=' 已有持仓不因此清仓。';
     add(card,make('p','reason-line '+(waiting?'is-waiting':allowed?'':'is-blocked'),reason));
     return card;
-  }
-  function renderCash(policy,capital,referenceOnly,loading){
-    const card=make('article','asset-card cash-card');card.dataset.key='cash';
-    add(card,add(make('div','card-heading'),make('div','asset-title',''),make('span','status-pill is-waiting',referenceOnly?'暂停调仓':'未投入资金')));
-    card.querySelector('.asset-title').appendChild(make('h3','','现金'));
-    add(card,make('p','cash-overline','仅适用于从零建仓的暂留现金'));
-    const weight=finite(policy.cashIfEmptyWeight)?policy.cashIfEmptyWeight:null;
-    add(card,targetBlock(weight,capital,true,referenceOnly),make('p','cash-scope-note','这部分替代暂缓模块的未投入金额；不在三项目标100%之外另加。'));
-    const note=make('div','cash-explanation');
-    let lead;
-    if(loading)lead='新增条件核对完成后，自动计算暂缓投入的额度。';
-    else if(referenceOnly)lead='数据尚未确认，暂停按本页调仓；此现金估算不作交易依据。';
-    else if(weight===0)lead='当前各模块均满足新增条件；实际买入仍需留出交易费用和整手余量。';
-    else lead='条件满足后，再把相应现金分配到对应模块。';
-    add(note,make('p','',lead),make('small','','已有持仓时不按此数卖出或凑现金，实际现金以券商为准。'));
-    add(card,note);return card;
   }
   function bind(handlers){
     if(bound)return;bound=true;
@@ -1120,7 +1099,7 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
     else{
       const permitted=assets.filter(a=>a.allowNew===true).map(a=>a.name).join('、');
       const blocked=assets.filter(a=>a.allowNew!==true).map(a=>a.name).join('、');
-      summary=permitted?'收盘条件通过：'+permitted+'；买入限价不超过卡片上限。':'当前没有满足新增条件的模块。';
+      summary=permitted?'收盘条件通过：'+permitted+'。':'当前没有满足新增条件的模块。';
       if(blocked)summary+=blocked+'暂缓新增，已有仓位不因这条规则自动清仓。';
       if(Array.isArray(policy.changedGroups)&&policy.changedGroups.length)summary+=' 本次有同类ETF选择变化，'+(dateText(policy.nextExecutionDate)!=='—'?'执行参考 '+dateText(policy.nextExecutionDate):'下一交易日处理')+'。切换时卖出该类旧代码；新代码买入受限，则对应资金暂留现金。';
     }
@@ -1128,13 +1107,12 @@ h1{font-size:30px;line-height:1.3;letter-spacing:-.8px;font-weight:750}
     text('dataDate',dateText(model.dataDate||policy.dataDate||policy.asOf||policy.signalDate));
     text('weeklyDate',dateText(policy.weeklySignalDate));
     text('executionDate',dateText(policy.weeklyExecutionDate));
-    text('executionNote',loading?'正在核验数据，请等待本次结果后再操作。':referenceOnly?'核验恢复后再按本轮生效日期安排操作；不要用旧目标触发卖出或换仓。':'按本轮生效日期调整。已有账户本轮已执行且代码未变时，继续持有，不因每天涨跌反复补齐比例。');
     text('allocationHeading',loading?'配置核验中':referenceOnly?'旧目标参考 · 暂停调仓':'各模块目标');
     const status=typeof model.status==='string'?model.status:model.status&&[model.status.label,model.status.detail].filter(Boolean).join(' · ');
     text('dataStatus',status||policy.error||'收盘确认后形成下一交易日参考。');
     byId('dataStatus').classList.toggle('is-error',!loading&&referenceOnly);
     const cards=byId('allocationCards');
-    cards.replaceChildren(...assets.map(a=>renderAsset(a,capital,referenceOnly,loading)),renderCash(policy,capital,referenceOnly,loading));
+    cards.replaceChildren(...assets.map(a=>renderAsset(a,capital,referenceOnly,loading)));
     const trendParts=assets.filter(a=>a.key==='nasdaq'||a.key==='gold').map(a=>{
       const trend=a.trend||{};
       return (a.name||'ETF')+' '+(trend.usable&&finite(trend.ratio)?signedPercent(trend.ratio):'待核验');
